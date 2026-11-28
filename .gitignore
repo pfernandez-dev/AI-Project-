@@ -1,1 +1,5 @@
+# Visual Studio temporary files 
 .vs/
+
+# Visual Studio user-specific files
+*.vcxproj.user
