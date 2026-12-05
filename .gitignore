@@ -3,3 +3,9 @@
 
 # Visual Studio user-specific files
 *.vcxproj.user
+
+# Visual Studio build output
+**/x64/
+
+# Visual Studio intermediate files
+PersonalWageManager/Personal.*/

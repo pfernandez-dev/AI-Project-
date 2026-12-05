@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="PersonalWageManager.vcxproj" />
+  <Project Path="PersonalWageManager.vcxproj" Id="2d98c29e-d889-4352-9cca-9a9bfc7a8fe6" />
 </Solution>
