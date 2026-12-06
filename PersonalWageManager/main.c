@@ -1,10 +1,11 @@
-/* Pablo Fernandez 
+/* Pablo Fernandez
    COSC-1320-VO2-C Programming
    AI PROJECT: PersonalWageManager */
 
-/* AI and Tools: ChatGPT, Raylib 
-   ChatGPT will be the AI assistant I work with to make the application possible based on what I intend the application to include in regards to the 3 required features 
-   Raylib is traditionally a gaming library but can also be used as a graphical application which can support the financing application I intend of achieving */
+   /* AI and Tools: ChatGPT, Raylib
+      ChatGPT will be the AI assistant I work with to make the application possible based on what I intend the application to include in regards to the 3 required features
+      Raylib is traditionally a gaming library but can also be used as a graphical application which can support the financing application I intend of achieving */
+
 #define _CRT_SECURE_NO_WARNINGS
 
 #include "raylib.h"
@@ -122,7 +123,7 @@ void DrawNavigationButton(Rectangle button, const char* label,
     {
         buttonColor = (Color){ 65, 82, 105, 255 };
     }
-    
+
     DrawRectangleRec(button, buttonColor);
 
     DrawText(label,
@@ -153,7 +154,7 @@ int main(void)
     Rectangle expenseAmountBox = { 275, 255, 300, 40 };
     Rectangle addExpenseButton = { 275, 320, 180, 45 };
     Rectangle removeExpenseButton = { 825, 425, 100, 25 };
-    
+
     char wageInput[16] = "";
     char hoursInput[16] = "";
 
@@ -413,6 +414,14 @@ int main(void)
             }
         }
 
+        // Calculates total expenses
+        totalExpenses = 0.0;
+
+        for (int i = 0; i < expenseCount; i++)
+        {
+            totalExpenses += expenses[i].amount;
+        }
+
         BeginDrawing();
 
         ClearBackground((Color) { 240, 243, 248, 255 });
@@ -439,18 +448,56 @@ int main(void)
         DrawNavigationButton(reportsButton, "Financial Reports",
             currentScreen == SCREEN_REPORTS, mousePosition);
 
-        // draws main content panel
+        // Draws main content panel
         DrawRectangle(245, 20, 735, 560, RAYWHITE);
 
-        // displays the selected screen
+        // Displays the selected screen
         if (currentScreen == SCREEN_DASHBOARD)
         {
             DrawText("Dashboard", 275, 55, 30, DARKGRAY);
-            DrawText("Welcome to Personal Wage Manager!",
-                275, 110, 20, DARKGRAY);
 
-            DrawText("Select a feature from the menu.",
-                275, 155, 18, GRAY);
+            DrawText("Financial Overview", 275, 115, 22, DARKGRAY);
+
+            if (hasCalculated)
+            {
+                double remainingWages = totalWages - totalExpenses;
+
+                DrawText(TextFormat("Total Wages: $%.2f", totalWages),
+                    275, 165, 20, DARKBLUE);
+
+                DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
+                    275, 210, 20, DARKBLUE);
+
+                DrawText(TextFormat("Remaining Wages: $%.2f", remainingWages),
+                    275, 255, 20, DARKBLUE);
+
+                if (remainingWages > 0.005)
+                {
+                    DrawText("Status: Within available wages",
+                        275, 310, 20, DARKGREEN);
+                }
+                else if (remainingWages < -0.005)
+                {
+                    DrawText("Status: Expenses exceeded wages",
+                        275, 310, 20, RED);
+                }
+                else
+                {
+                    DrawText("Status: All wages used",
+                        275, 310, 20, DARKBLUE);
+                }
+            }
+            else
+            {
+                DrawText("Total Wages: Not calculated",
+                    275, 165, 20, GRAY);
+
+                DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
+                    275, 210, 20, DARKBLUE);
+
+                DrawText("Calculate your wages to see your financial overview.",
+                    275, 265, 18, GRAY);
+            }
         }
         else if (currentScreen == SCREEN_WAGES)
         {
@@ -459,29 +506,29 @@ int main(void)
             DrawText("Hourly Wage:", 275, 130, 20, DARKGRAY);
             DrawText("Hours Worked:", 275, 220, 20, DARKGRAY);
 
-            // draws input boxes
+            // Draws input boxes
             DrawRectangleRec(wageInputBox, LIGHTGRAY);
             DrawRectangleRec(hoursInputBox, LIGHTGRAY);
 
-            // highlights the active input box
+            // Highlights the active input box
             DrawRectangleLinesEx(wageInputBox, 2,
                 activeInput == INPUT_WAGE ? BLUE : GRAY);
 
             DrawRectangleLinesEx(hoursInputBox, 2,
                 activeInput == INPUT_HOURS ? BLUE : GRAY);
 
-            // displays entered values
+            // Displays entered values
             DrawText(wageInput[0] == '\0' ? "Enter hourly wage" : wageInput,
                 290, 175, 18, DARKGRAY);
 
             DrawText(hoursInput[0] == '\0' ? "Enter hours worked" : hoursInput,
                 290, 265, 18, DARKGRAY);
 
-            // draws calculate button
+            // Draws calculate button
             DrawRectangleRec(calculateButton, SKYBLUE);
             DrawText("Calculate", 310, 332, 20, DARKGRAY);
 
-            // displays calculation result
+            // Displays calculation result
             if (hasCalculated)
             {
                 DrawText(TextFormat("Total Wages: $%.2f", totalWages),
@@ -503,13 +550,6 @@ int main(void)
             DrawText("Expense Amount", 650, 390, 20, DARKGRAY);
 
             DrawText("Action", 825, 390, 20, DARKGRAY);
-
-            totalExpenses = 0.0;
-
-            for (int i = 0; i < expenseCount; i++)
-            {
-                totalExpenses += expenses[i].amount;
-            }
 
             for (int i = 0; i < expenseCount; i++)
             {
@@ -562,8 +602,48 @@ int main(void)
             DrawText("Financial Reports",
                 275, 55, 30, DARKGRAY);
 
-            DrawText("Financial reports will be added here.",
-                275, 110, 18, GRAY);
+            // Displays financial report information
+            if (hasCalculated)
+            {
+                double remainingWages = totalWages - totalExpenses;
+
+                DrawText(TextFormat("Total Wages: $%.2f", totalWages),
+                    275, 145, 22, DARKBLUE);
+
+                DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
+                    275, 195, 22, DARKBLUE);
+
+                DrawText(TextFormat("Remaining Wages: $%.2f", remainingWages),
+                    275, 245, 22, DARKBLUE);
+
+                // Checks whether expenses are within the available wages
+                if (remainingWages > 0.005)
+                {
+                    DrawText("Status: Within available wages",
+                        275, 310, 20, DARKGREEN);
+                }
+                else if (remainingWages < -0.005)
+                {
+                    DrawText("Status: Expenses exceeded wages",
+                        275, 310, 20, RED);
+                }
+                else
+                {
+                    DrawText("Status: All wages used",
+                        275, 310, 20, DARKBLUE);
+                }
+            }
+            else
+            {
+                DrawText("Total Wages: Not calculated",
+                    275, 145, 22, GRAY);
+
+                DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
+                    275, 195, 22, DARKBLUE);
+
+                DrawText("Calculate wages to see your remaining wages and status.",
+                    275, 255, 18, GRAY);
+            }
         }
 
         EndDrawing();
