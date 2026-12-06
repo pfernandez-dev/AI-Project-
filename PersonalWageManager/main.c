@@ -5,10 +5,12 @@
 /* AI and Tools: ChatGPT, Raylib 
    ChatGPT will be the AI assistant I work with to make the application possible based on what I intend the application to include in regards to the 3 required features 
    Raylib is traditionally a gaming library but can also be used as a graphical application which can support the financing application I intend of achieving */
+#define _CRT_SECURE_NO_WARNINGS
 
 #include "raylib.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 typedef enum {
     SCREEN_DASHBOARD,
@@ -21,8 +23,89 @@ typedef enum
 {
     INPUT_NONE,
     INPUT_WAGE,
-    INPUT_HOURS
+    INPUT_HOURS,
+    INPUT_EXPENSE_DESCRIPTION,
+    INPUT_EXPENSE_AMOUNT
 } ActiveInput;
+
+typedef struct {
+    char description[50];
+    double amount;
+} Expense;
+
+void SaveExpenses(Expense expenses[], int expenseCount)
+{
+    FILE* file = fopen("expenses.txt", "w");
+
+    if (file == NULL)
+    {
+        return;
+    }
+
+    for (int i = 0; i < expenseCount; i++)
+    {
+        fprintf(file, "%s\t%.2f\n",
+            expenses[i].description, expenses[i].amount);
+    }
+
+    fclose(file);
+}
+
+int LoadExpenses(Expense expenses[])
+{
+    FILE* file = fopen("expenses.txt", "r");
+
+    if (file == NULL)
+    {
+        return 0;
+    }
+
+    int expenseCount = 0;
+
+    while (expenseCount < 50 &&
+        fscanf(file, "%49[^\t]\t%lf\n",
+            expenses[expenseCount].description,
+            &expenses[expenseCount].amount) == 2)
+    {
+        expenseCount++;
+    }
+
+    fclose(file);
+
+    return expenseCount;
+}
+
+void SaveWages(double hourlyWage, double hoursWorked, double totalWages)
+{
+    FILE* file = fopen("wages.txt", "w");
+
+    if (file == NULL)
+    {
+        return;
+    }
+
+    fprintf(file, "%.2f\n%.2f\n%.2f\n",
+        hourlyWage, hoursWorked, totalWages);
+
+    fclose(file);
+}
+
+bool LoadWages(double* hourlyWage, double* hoursWorked, double* totalWages)
+{
+    FILE* file = fopen("wages.txt", "r");
+
+    if (file == NULL)
+    {
+        return false;
+    }
+
+    int result = fscanf(file, "%lf\n%lf\n%lf",
+        hourlyWage, hoursWorked, totalWages);
+
+    fclose(file);
+
+    return result == 3;
+}
 
 void DrawNavigationButton(Rectangle button, const char* label,
     bool selected, Vector2 mousePosition)
@@ -66,13 +149,29 @@ int main(void)
     Rectangle hoursInputBox = { 275, 255, 300, 40 };
     Rectangle calculateButton = { 275, 320, 180, 45 };
 
+    Rectangle expenseDescriptionBox = { 275, 165, 300, 40 };
+    Rectangle expenseAmountBox = { 275, 255, 300, 40 };
+    Rectangle addExpenseButton = { 275, 320, 180, 45 };
+    Rectangle removeExpenseButton = { 825, 425, 100, 25 };
+    
     char wageInput[16] = "";
     char hoursInput[16] = "";
+
+    char expenseDescription[50] = "";
+    char expenseAmount[16] = "";
 
     ActiveInput activeInput = INPUT_NONE;
 
     double totalWages = 0.0;
     bool hasCalculated = false;
+    double hourlyWage = 0.0;
+    double hoursWorked = 0.0;
+
+    hasCalculated = LoadWages(&hourlyWage, &hoursWorked, &totalWages);
+
+    Expense expenses[50];
+    int expenseCount = LoadExpenses(expenses);
+    double totalExpenses = 0.0;
 
     bool running = true;
 
@@ -118,11 +217,13 @@ int main(void)
                 {
                     if (wageInput[0] != '\0' && hoursInput[0] != '\0')
                     {
-                        double hourlyWage = atof(wageInput);
-                        double hoursWorked = atof(hoursInput);
+                        hourlyWage = atof(wageInput);
+                        hoursWorked = atof(hoursInput);
 
                         totalWages = hourlyWage * hoursWorked;
                         hasCalculated = true;
+
+                        SaveWages(hourlyWage, hoursWorked, totalWages);
                     }
 
                     activeInput = INPUT_NONE;
@@ -176,6 +277,138 @@ int main(void)
                     }
 
                     character = GetCharPressed();
+                }
+            }
+        }
+
+        // Handles expense input selection
+        if (currentScreen == SCREEN_EXPENSES)
+        {
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+            {
+                if (CheckCollisionPointRec(mousePosition, expenseDescriptionBox))
+                {
+                    activeInput = INPUT_EXPENSE_DESCRIPTION;
+                }
+                else if (CheckCollisionPointRec(mousePosition, expenseAmountBox))
+                {
+                    activeInput = INPUT_EXPENSE_AMOUNT;
+                }
+                else
+                {
+                    activeInput = INPUT_NONE;
+                }
+            }
+        }
+
+        // Handles expense keyboard input
+        if (currentScreen == SCREEN_EXPENSES)
+        {
+            char* currentInput = NULL;
+
+            if (activeInput == INPUT_EXPENSE_DESCRIPTION)
+            {
+                currentInput = expenseDescription;
+            }
+            else if (activeInput == INPUT_EXPENSE_AMOUNT)
+            {
+                currentInput = expenseAmount;
+            }
+
+            if (currentInput != NULL)
+            {
+                int length = (int)strlen(currentInput);
+
+                if (IsKeyPressed(KEY_BACKSPACE) && length > 0)
+                {
+                    currentInput[length - 1] = '\0';
+                }
+
+                int character = GetCharPressed();
+
+                while (character > 0)
+                {
+                    length = (int)strlen(currentInput);
+
+                    // Accepts printable characters for the description
+                    if (activeInput == INPUT_EXPENSE_DESCRIPTION)
+                    {
+                        if (character >= 32 && character <= 126 &&
+                            length < 49)
+                        {
+                            currentInput[length] = (char)character;
+                            currentInput[length + 1] = '\0';
+                        }
+                    }
+                    // Accepts numbers and one decimal point for the amount
+                    else if (activeInput == INPUT_EXPENSE_AMOUNT)
+                    {
+                        if ((character >= '0' && character <= '9') &&
+                            length < 15)
+                        {
+                            currentInput[length] = (char)character;
+                            currentInput[length + 1] = '\0';
+                        }
+                        else if (character == '.' && length < 15 &&
+                            strchr(currentInput, '.') == NULL)
+                        {
+                            currentInput[length] = '.';
+                            currentInput[length + 1] = '\0';
+                        }
+                    }
+
+                    character = GetCharPressed();
+                }
+            }
+        }
+
+        // Handles Add Expense button click
+        if (currentScreen == SCREEN_EXPENSES &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+            CheckCollisionPointRec(mousePosition, addExpenseButton))
+        {
+            if (expenseDescription[0] != '\0' &&
+                expenseAmount[0] != '\0')
+            {
+                double amount = atof(expenseAmount);
+
+                if (amount > 0 && expenseCount < 50)
+                {
+                    strcpy(expenses[expenseCount].description, expenseDescription);
+
+                    expenses[expenseCount].amount = amount;
+
+                    expenseCount++;
+
+                    expenseDescription[0] = '\0';
+                    expenseAmount[0] = '\0';
+
+                    SaveExpenses(expenses, expenseCount);
+                }
+            }
+        }
+
+        // Handles Remove Expense button click
+        if (currentScreen == SCREEN_EXPENSES &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+        {
+            for (int i = 0; i < expenseCount; i++)
+            {
+                Rectangle button = removeExpenseButton;
+                button.y += i * 30;
+
+                if (CheckCollisionPointRec(mousePosition, button))
+                {
+                    for (int j = i; j < expenseCount - 1; j++)
+                    {
+                        expenses[j] = expenses[j + 1];
+                    }
+
+                    expenseCount--;
+
+                    SaveExpenses(expenses, expenseCount);
+
+                    break;
                 }
             }
         }
@@ -265,8 +498,64 @@ int main(void)
             DrawText("Expense Management",
                 275, 55, 30, DARKGRAY);
 
-            DrawText("Expense features will be added here.",
-                275, 110, 18, GRAY);
+            DrawText("Expense Description", 275, 390, 20, DARKGRAY);
+
+            DrawText("Expense Amount", 650, 390, 20, DARKGRAY);
+
+            DrawText("Action", 825, 390, 20, DARKGRAY);
+
+            totalExpenses = 0.0;
+
+            for (int i = 0; i < expenseCount; i++)
+            {
+                totalExpenses += expenses[i].amount;
+            }
+
+            for (int i = 0; i < expenseCount; i++)
+            {
+                DrawText(expenses[i].description, 275, 425 + (i * 30), 20, BLACK);
+
+                DrawText(TextFormat("$%.2f", expenses[i].amount),
+                    650, 425 + (i * 30), 20, BLACK);
+
+                Rectangle button = removeExpenseButton;
+                button.y += i * 30;
+
+                DrawRectangleRec(button, LIGHTGRAY);
+
+                DrawText("Remove", (int)button.x + 20,
+                    (int)button.y + 4, 16, BLACK);
+            }
+
+            DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
+                275, 455 + (expenseCount * 30), 20, DARKGRAY);
+
+            DrawText("Expense Description:", 275, 130, 20, DARKGRAY);
+            DrawText("Expense Amount:", 275, 220, 20, DARKGRAY);
+
+            // Draws input boxes
+            DrawRectangleRec(expenseDescriptionBox, LIGHTGRAY);
+            DrawRectangleRec(expenseAmountBox, LIGHTGRAY);
+
+            // Highlights the active input box
+            DrawRectangleLinesEx(expenseDescriptionBox, 2,
+                activeInput == INPUT_EXPENSE_DESCRIPTION ? BLUE : GRAY);
+
+            DrawRectangleLinesEx(expenseAmountBox, 2,
+                activeInput == INPUT_EXPENSE_AMOUNT ? BLUE : GRAY);
+
+            // Displays entered values
+            DrawText(expenseDescription[0] == '\0' ?
+                "Enter expense description" : expenseDescription,
+                290, 175, 18, DARKGRAY);
+
+            DrawText(expenseAmount[0] == '\0' ?
+                "Enter expense amount" : expenseAmount,
+                290, 265, 18, DARKGRAY);
+
+            // Draws Add Expense button
+            DrawRectangleRec(addExpenseButton, SKYBLUE);
+            DrawText("Add Expense", 295, 332, 20, DARKGRAY);
         }
         else if (currentScreen == SCREEN_REPORTS)
         {
