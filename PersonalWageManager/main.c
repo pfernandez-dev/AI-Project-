@@ -155,6 +155,8 @@ int main(void)
     Rectangle addExpenseButton = { 275, 320, 180, 45 };
     Rectangle removeExpenseButton = { 825, 425, 100, 25 };
 
+    Rectangle expenseListArea = { 265, 420, 690, 130 };
+
     char wageInput[16] = "";
     char hoursInput[16] = "";
 
@@ -173,6 +175,9 @@ int main(void)
     Expense expenses[50];
     int expenseCount = LoadExpenses(expenses);
     double totalExpenses = 0.0;
+
+    float expenseScroll = 0.0f;
+    float maxExpenseScroll = 0.0f;
 
     bool running = true;
 
@@ -391,12 +396,13 @@ int main(void)
 
         // Handles Remove Expense button click
         if (currentScreen == SCREEN_EXPENSES &&
-            IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+            CheckCollisionPointRec(mousePosition, expenseListArea))
         {
             for (int i = 0; i < expenseCount; i++)
             {
                 Rectangle button = removeExpenseButton;
-                button.y += i * 30;
+                button.y = 425 + (i * 30) - (int)expenseScroll;
 
                 if (CheckCollisionPointRec(mousePosition, button))
                 {
@@ -420,6 +426,32 @@ int main(void)
         for (int i = 0; i < expenseCount; i++)
         {
             totalExpenses += expenses[i].amount;
+        }
+
+        // Calculates the maximum expense scrolling distance
+        maxExpenseScroll = (expenseCount * 30) - 130;
+
+        if (maxExpenseScroll < 0)
+        {
+            maxExpenseScroll = 0;
+        }
+
+        // Handles expense list scrolling
+        if (currentScreen == SCREEN_EXPENSES &&
+            CheckCollisionPointRec(mousePosition, expenseListArea))
+        {
+            expenseScroll -= GetMouseWheelMove() * 30;
+        }
+
+        // Keeps scrolling within the allowed range
+        if (expenseScroll < 0)
+        {
+            expenseScroll = 0;
+        }
+
+        if (expenseScroll > maxExpenseScroll)
+        {
+            expenseScroll = maxExpenseScroll;
         }
 
         BeginDrawing();
@@ -551,15 +583,25 @@ int main(void)
 
             DrawText("Action", 825, 390, 20, DARKGRAY);
 
+            // Restricts expense drawing to the visible list area
+            BeginScissorMode(
+                (int)expenseListArea.x,
+                (int)expenseListArea.y,
+                (int)expenseListArea.width,
+                (int)expenseListArea.height
+            );
+
             for (int i = 0; i < expenseCount; i++)
             {
-                DrawText(expenses[i].description, 275, 425 + (i * 30), 20, BLACK);
+                int expenseY = 425 + (i * 30) - (int)expenseScroll;
+
+                DrawText(expenses[i].description, 275, expenseY, 20, BLACK);
 
                 DrawText(TextFormat("$%.2f", expenses[i].amount),
-                    650, 425 + (i * 30), 20, BLACK);
+                    650, expenseY, 20, BLACK);
 
                 Rectangle button = removeExpenseButton;
-                button.y += i * 30;
+                button.y = expenseY;
 
                 DrawRectangleRec(button, LIGHTGRAY);
 
@@ -567,8 +609,10 @@ int main(void)
                     (int)button.y + 4, 16, BLACK);
             }
 
+            EndScissorMode();
+
             DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
-                275, 455 + (expenseCount * 30), 20, DARKGRAY);
+                275, 555, 20, DARKGRAY);
 
             DrawText("Expense Description:", 275, 130, 20, DARKGRAY);
             DrawText("Expense Amount:", 275, 220, 20, DARKGRAY);
