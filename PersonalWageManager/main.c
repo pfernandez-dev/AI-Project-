@@ -167,6 +167,7 @@ int main(void)
 
     double totalWages = 0.0;
     bool hasCalculated = false;
+    bool calculationError = false;
     double hourlyWage = 0.0;
     double hoursWorked = 0.0;
 
@@ -221,15 +222,32 @@ int main(void)
                 }
                 else if (CheckCollisionPointRec(mousePosition, calculateButton))
                 {
-                    if (wageInput[0] != '\0' && hoursInput[0] != '\0')
+                    if (wageInput[0] != '\0' &&
+                        hoursInput[0] != '\0' &&
+                        strcmp(wageInput, ".") != 0 &&
+                        strcmp(hoursInput, ".") != 0)
                     {
                         hourlyWage = atof(wageInput);
                         hoursWorked = atof(hoursInput);
 
-                        totalWages = hourlyWage * hoursWorked;
-                        hasCalculated = true;
+                        if (hourlyWage > 0 && hoursWorked > 0)
+                        {
+                            totalWages = hourlyWage * hoursWorked;
+                            hasCalculated = true;
+                            calculationError = false;
 
-                        SaveWages(hourlyWage, hoursWorked, totalWages);
+                            SaveWages(hourlyWage, hoursWorked, totalWages);
+                        }
+                        else
+                        {
+                            hasCalculated = false;
+                            calculationError = true;
+                        }
+                    }
+                    else
+                    {
+                        hasCalculated = false;
+                        calculationError = true;
                     }
 
                     activeInput = INPUT_NONE;
@@ -267,8 +285,18 @@ int main(void)
                 {
                     length = (int)strlen(currentInput);
 
+                    int decimalPosition = -1;
+
+                    char* decimalPoint = strchr(currentInput, '.');
+
+                    if (decimalPoint != NULL)
+                    {
+                        decimalPosition = (int)(decimalPoint - currentInput);
+                    }
+
                     if ((character >= '0' && character <= '9') &&
-                        length < 15)
+                        length < 15 &&
+                        (decimalPosition == -1 || length - decimalPosition <= 2))
                     {
                         currentInput[length] = (char)character;
                         currentInput[length + 1] = '\0';
@@ -560,11 +588,16 @@ int main(void)
             DrawRectangleRec(calculateButton, SKYBLUE);
             DrawText("Calculate", 310, 332, 20, DARKGRAY);
 
-            // Displays calculation result
+            // Displays calculation result or error message
             if (hasCalculated)
             {
                 DrawText(TextFormat("Total Wages: $%.2f", totalWages),
                     275, 400, 24, DARKBLUE);
+            }
+            else if (calculationError)
+            {
+                DrawText("Invalid input. Enter a wage and hours greater than zero.",
+                    275, 400, 18, RED);
             }
             else
             {
