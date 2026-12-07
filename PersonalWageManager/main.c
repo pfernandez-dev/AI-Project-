@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <ctype.h>
 
 typedef enum {
     SCREEN_DASHBOARD,
@@ -33,6 +34,48 @@ typedef struct {
     char description[50];
     double amount;
 } Expense;
+
+bool IsDescriptionEmpty(const char* description)
+{
+    while (*description != '\0')
+    {
+        if (!isspace((unsigned char)*description))
+        {
+            return false;
+        }
+
+        description++;
+    }
+
+    return true;
+}
+
+void TrimDescription(char* description)
+{
+    char* start = description;
+
+    // Skips leading whitespace
+    while (*start != '\0' && isspace((unsigned char)*start))
+    {
+        start++;
+    }
+
+    // Removes leading whitespace
+    if (start != description)
+    {
+        memmove(description, start, strlen(start) + 1);
+    }
+
+    // Removes trailing whitespace
+    int length = (int)strlen(description);
+
+    while (length > 0 &&
+        isspace((unsigned char)description[length - 1]))
+    {
+        description[length - 1] = '\0';
+        length--;
+    }
+}
 
 void SaveExpenses(Expense expenses[], int expenseCount)
 {
@@ -135,6 +178,7 @@ void DrawNavigationButton(Rectangle button, const char* label,
 
 int main(void)
 {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1000, 600, "Personal Wage Manager");
 
     SetTargetFPS(60);
@@ -150,9 +194,9 @@ int main(void)
     Rectangle hoursInputBox = { 275, 255, 300, 40 };
     Rectangle calculateButton = { 275, 320, 180, 45 };
 
-    Rectangle expenseDescriptionBox = { 275, 165, 300, 40 };
-    Rectangle expenseAmountBox = { 275, 255, 300, 40 };
-    Rectangle addExpenseButton = { 275, 320, 180, 45 };
+    Rectangle expenseDescriptionBox = { 275, 145, 280, 35 };
+    Rectangle expenseAmountBox = { 275, 235, 280, 35 };
+    Rectangle addExpenseButton = { 275, 300, 180, 45 };
     Rectangle removeExpenseButton = { 825, 425, 100, 25 };
 
     Rectangle expenseListArea = { 265, 420, 690, 130 };
@@ -162,6 +206,8 @@ int main(void)
 
     char expenseDescription[50] = "";
     char expenseAmount[16] = "";
+    bool expenseError = false;
+    bool expenseLimitReached = false;
 
     ActiveInput activeInput = INPUT_NONE;
 
@@ -184,7 +230,22 @@ int main(void)
 
     while (running && !WindowShouldClose())
     {
+        float scaleX = (float)GetScreenWidth() / 1000.0f;
+        float scaleY = (float)GetScreenHeight() / 600.0f;
+        float scale = (scaleX < scaleY) ? scaleX : scaleY;
+
+        float offsetX = (GetScreenWidth() - 1000.0f * scale) / 2.0f;
+        float offsetY = (GetScreenHeight() - 600.0f * scale) / 2.0f;
+
+        if (IsKeyPressed(KEY_F11))
+        {
+            ToggleFullscreen();
+        }
+
         Vector2 mousePosition = GetMousePosition();
+
+        mousePosition.x = (mousePosition.x - offsetX) / scale;
+        mousePosition.y = (mousePosition.y - offsetY) / scale;
 
         // Handles navigation button clicks
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
@@ -356,6 +417,7 @@ int main(void)
                 if (IsKeyPressed(KEY_BACKSPACE) && length > 0)
                 {
                     currentInput[length - 1] = '\0';
+                    expenseError = false;
                 }
 
                 int character = GetCharPressed();
@@ -372,22 +434,35 @@ int main(void)
                         {
                             currentInput[length] = (char)character;
                             currentInput[length + 1] = '\0';
+                            expenseError = false;
                         }
                     }
                     // Accepts numbers and one decimal point for the amount
                     else if (activeInput == INPUT_EXPENSE_AMOUNT)
                     {
+                        int decimalPosition = -1;
+
+                        char* decimalPoint = strchr(currentInput, '.');
+
+                        if (decimalPoint != NULL)
+                        {
+                            decimalPosition = (int)(decimalPoint - currentInput);
+                        }
+
                         if ((character >= '0' && character <= '9') &&
-                            length < 15)
+                            length < 15 &&
+                            (decimalPosition == -1 || length - decimalPosition <= 2))
                         {
                             currentInput[length] = (char)character;
                             currentInput[length + 1] = '\0';
+                            expenseError = false;
                         }
                         else if (character == '.' && length < 15 &&
                             strchr(currentInput, '.') == NULL)
                         {
                             currentInput[length] = '.';
                             currentInput[length + 1] = '\0';
+                            expenseError = false;
                         }
                     }
 
@@ -401,24 +476,47 @@ int main(void)
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
             CheckCollisionPointRec(mousePosition, addExpenseButton))
         {
-            if (expenseDescription[0] != '\0' &&
+            expenseError = false;
+            expenseLimitReached = false;
+
+            TrimDescription(expenseDescription);
+
+            if (!IsDescriptionEmpty(expenseDescription) && 
                 expenseAmount[0] != '\0')
             {
                 double amount = atof(expenseAmount);
 
-                if (amount > 0 && expenseCount < 50)
+                if (amount > 0)
                 {
-                    strcpy(expenses[expenseCount].description, expenseDescription);
+                    if (expenseCount < 50)
+                    {
+                        strcpy(expenses[expenseCount].description, expenseDescription);
 
-                    expenses[expenseCount].amount = amount;
+                        expenses[expenseCount].amount = amount;
 
-                    expenseCount++;
+                        expenseCount++;
 
-                    expenseDescription[0] = '\0';
-                    expenseAmount[0] = '\0';
+                        expenseDescription[0] = '\0';
+                        expenseAmount[0] = '\0';
 
-                    SaveExpenses(expenses, expenseCount);
+                        expenseError = false;
+
+                        SaveExpenses(expenses, expenseCount);
+                    }
+                    else
+                    {
+                        expenseLimitReached = true;
+                        expenseError = false;
+                    }
+               }
+                else
+                {
+                    expenseError = true;
                 }
+            }
+            else
+            {
+                expenseError = true;
             }
         }
 
@@ -440,6 +538,8 @@ int main(void)
                     }
 
                     expenseCount--;
+
+                    expenseLimitReached = false;
 
                     SaveExpenses(expenses, expenseCount);
 
@@ -485,6 +585,14 @@ int main(void)
         BeginDrawing();
 
         ClearBackground((Color) { 240, 243, 248, 255 });
+
+        Camera2D camera = { 0 };
+        camera.offset = (Vector2){ offsetX, offsetY };
+        camera.target = (Vector2){ 0, 0 };
+        camera.rotation = 0.0f;
+        camera.zoom = scale;
+
+        BeginMode2D(camera);
 
         // Draws sidebar
         DrawRectangle(0, 0, 220, 600,
@@ -610,18 +718,21 @@ int main(void)
             DrawText("Expense Management",
                 275, 55, 30, DARKGRAY);
 
+            DrawText(TextFormat("Entries: %d/50", expenseCount),
+                790, 60, 20, DARKGRAY);
+
             DrawText("Expense Description", 275, 390, 20, DARKGRAY);
 
             DrawText("Expense Amount", 650, 390, 20, DARKGRAY);
 
-            DrawText("Action", 825, 390, 20, DARKGRAY);
+            DrawText("Action", 842, 390, 20, DARKGRAY);
 
             // Restricts expense drawing to the visible list area
             BeginScissorMode(
-                (int)expenseListArea.x,
-                (int)expenseListArea.y,
-                (int)expenseListArea.width,
-                (int)expenseListArea.height
+                (int)(offsetX + expenseListArea.x * scale),
+                (int)(offsetY + expenseListArea.y * scale),
+                (int)(expenseListArea.width* scale),
+                (int)(expenseListArea.height* scale)
             );
 
             for (int i = 0; i < expenseCount; i++)
@@ -647,8 +758,8 @@ int main(void)
             DrawText(TextFormat("Total Expenses: $%.2f", totalExpenses),
                 275, 555, 20, DARKGRAY);
 
-            DrawText("Expense Description:", 275, 130, 20, DARKGRAY);
-            DrawText("Expense Amount:", 275, 220, 20, DARKGRAY);
+            DrawText("Expense Description:", 275, 110, 20, DARKGRAY);
+            DrawText("Expense Amount:", 275, 200, 20, DARKGRAY);
 
             // Draws input boxes
             DrawRectangleRec(expenseDescriptionBox, LIGHTGRAY);
@@ -664,15 +775,32 @@ int main(void)
             // Displays entered values
             DrawText(expenseDescription[0] == '\0' ?
                 "Enter expense description" : expenseDescription,
-                290, 175, 18, DARKGRAY);
+                290, 155, 18, DARKGRAY);
 
             DrawText(expenseAmount[0] == '\0' ?
                 "Enter expense amount" : expenseAmount,
-                290, 265, 18, DARKGRAY);
+                290, 245, 18, DARKGRAY);
 
             // Draws Add Expense button
             DrawRectangleRec(addExpenseButton, SKYBLUE);
-            DrawText("Add Expense", 295, 332, 20, DARKGRAY);
+            DrawText("Add Expense", 295, 312, 20, DARKGRAY);
+
+            // Displays expense validation error
+            if (expenseError)
+            {
+                DrawText("Invalid expense. Enter a description and an amount greater than zero.",
+                    275, 350, 16, RED);
+            }
+
+            // Displays expense capacity message
+            if (expenseLimitReached)
+            {
+                DrawText("Expense limit reached. You can add up to 50 expenses.",
+                    275, 350, 16, RED);
+
+                DrawText("Remove an existing expense to add another.",
+                    275, 370, 16, RED);
+            }
         }
         else if (currentScreen == SCREEN_REPORTS)
         {
@@ -722,6 +850,8 @@ int main(void)
                     275, 255, 18, GRAY);
             }
         }
+
+        EndMode2D();
 
         EndDrawing();
     }
