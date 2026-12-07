@@ -1,26 +1,36 @@
 /* Pablo Fernandez
    COSC-1320-VO2-C Programming
-   AI PROJECT: PersonalWageManager */
+   AI PROJECT: PersonalWageManager 
+   AI Tool: ChatGPT
+   Graphical library: Raylib */
 
-   /* AI and Tools: ChatGPT, Raylib
-      ChatGPT will be the AI assistant I work with to make the application possible based on what I intend the application to include in regards to the 3 required features
-      Raylib is traditionally a gaming library but can also be used as a graphical application which can support the financing application I intend of achieving */
+/* three main features that the Personal Wage Manager includes: 
+   Wage Calculator to calculate wage by multiplying hourly wage and hours worked to act as the budget
+   Expenses stores expense description and expense amount for up to 50 entries which can be removed 
+   Financial Reports displays reports for total wages, total expenses, remaining wages, and the status */
 
-#define _CRT_SECURE_NO_WARNINGS
+   /* The Dashboard provides a financial overview of total wages, total expenses, remaining wages, and the current financial status. */
+#define _CRT_SECURE_NO_WARNINGS 
 
-#include "raylib.h"
+/* libraries */
+#include "raylib.h" 
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <math.h>
 
+/* definitions */
+
+/* identifies which screen from the application is currently being displayed */
 typedef enum {
     SCREEN_DASHBOARD,
     SCREEN_WAGES,
     SCREEN_EXPENSES,
     SCREEN_REPORTS
-} AppScreen;
+} AppScreen; /* new type name for enum */
 
+/* identifies which input field is currently selected and receving keyboard input from the user */
 typedef enum
 {
     INPUT_NONE,
@@ -28,13 +38,15 @@ typedef enum
     INPUT_HOURS,
     INPUT_EXPENSE_DESCRIPTION,
     INPUT_EXPENSE_AMOUNT
-} ActiveInput;
+} ActiveInput; /* new type name for enum */
 
+/* groups the expense description and its amount into one record */
 typedef struct {
     char description[50];
     double amount;
-} Expense;
+} Expense; /* new type name for struct */
 
+/* checks whether an expense description contains only whitespace characters, such as spaces or tabs */
 bool IsDescriptionEmpty(const char* description)
 {
     while (*description != '\0')
@@ -50,23 +62,24 @@ bool IsDescriptionEmpty(const char* description)
     return true;
 }
 
+/* removes whitespace characters from the beginning and end of an expense description but preserves whitespace characters between non-whitespace characters */
 void TrimDescription(char* description)
 {
-    char* start = description;
+    char* start = description; /* pointer start used to initially point to the beginning of the expense description */
 
-    // Skips leading whitespace
+    // skips leading whitespace
     while (*start != '\0' && isspace((unsigned char)*start))
     {
         start++;
     }
 
-    // Removes leading whitespace
+    // removes leading whitespace
     if (start != description)
     {
-        memmove(description, start, strlen(start) + 1);
+        memmove(description, start, strlen(start) + 1); /* memmove() shifts the remaining text to the beginning of the orginal string, ensuring that the null terminator is copied too */
     }
 
-    // Removes trailing whitespace
+    // removes trailing whitespace
     int length = (int)strlen(description);
 
     while (length > 0 &&
@@ -77,9 +90,10 @@ void TrimDescription(char* description)
     }
 }
 
+/* saves the added expenses to a file called expenses.txt */
 void SaveExpenses(Expense expenses[], int expenseCount)
 {
-    FILE* file = fopen("expenses.txt", "w");
+    FILE* file = fopen("expenses.txt", "w"); /* opens file for writing, creating it if necessary, and overwriting existing contents */
 
     if (file == NULL)
     {
@@ -92,13 +106,15 @@ void SaveExpenses(Expense expenses[], int expenseCount)
             expenses[i].description, expenses[i].amount);
     }
 
-    fclose(file);
+    fclose(file); /* closes file */
 }
 
+/* reads saved expenses from expenses.txt, if any, to check whether each entry is valid, skipping invalid entries, and loading valid entries into the expense array */
 int LoadExpenses(Expense expenses[])
 {
-    FILE* file = fopen("expenses.txt", "r");
+    FILE* file = fopen("expenses.txt", "r"); /* opens file for reading */
 
+    /* returns 0 to indicate that no expenses were loaded if the file does not exist or cannot be opened */
     if (file == NULL)
     {
         return 0;
@@ -106,19 +122,111 @@ int LoadExpenses(Expense expenses[])
 
     int expenseCount = 0;
 
+    /* temporary variables used to read and validate expense records */
+    char description[50];
+    double amount;
+    char line[100];
+
+    /* reads expense records from the file until reaching the maximum capacity or reaching the end of the file */
     while (expenseCount < 50 &&
-        fscanf(file, "%49[^\t]\t%lf\n",
-            expenses[expenseCount].description,
-            &expenses[expenseCount].amount) == 2)
+        fgets(line, sizeof(line), file) != NULL)
     {
+
+        /* skips expense records that exceed the available temporary line buffer */
+        if (strchr(line, '\n') == NULL)
+        {
+            int nextCharacter = fgetc(file);
+
+            if (nextCharacter != EOF)
+            {
+                while (nextCharacter != '\n' && nextCharacter != EOF)
+                {
+                    nextCharacter = fgetc(file);
+                }
+
+                continue;
+            }
+        }
+
+        /* finds the tab separator between the expense description and amount in the saved file */
+        char* separator = strchr(line, '\t');
+
+        if (separator == NULL)
+        {
+            continue;
+        }
+
+        *separator = '\0';
+
+        /* checks the description length before copying it into the temporary array */
+        if (strlen(line) >= sizeof(description))
+        {
+            continue;
+        }
+
+        strcpy(description, line);
+
+        /* converts the expense amount from text into a double value */
+        char* amountText = separator + 1;
+
+        char* endPointer;
+
+        amount = strtod(amountText, &endPointer);
+
+        /* checks that the expense amount contains no more than two decimal places */
+        char* decimalPoint = strchr(amountText, '.');
+
+        if (decimalPoint != NULL)
+        {
+            int decimalCount = 0;
+            char* decimalDigit = decimalPoint + 1;
+
+            while (decimalDigit < endPointer &&
+                isdigit((unsigned char)*decimalDigit))
+            {
+                decimalCount++; /* moves through the string to examine each digit after the decimal point */
+                decimalDigit++; /* keeps track of how many digits have been examined */
+            }
+
+            if (decimalCount > 2)
+            {
+                continue;
+            }
+        }
+
+        /* skips trailing whitespace and rejects amounts containing invalid characters */
+        while (isspace((unsigned char)*endPointer))
+        {
+            endPointer++;
+        }
+
+        if (endPointer == amountText || *endPointer != '\0')
+        {
+            continue;
+        }
+
+        /* trims and validates the expense description and amount before loading the record */
+        TrimDescription(description);
+
+        if (IsDescriptionEmpty(description) ||
+            amount <= 0 || !isfinite(amount))
+        {
+            continue;
+        }
+
+        /* stores the validated expense in the array and increments the expense counter */
+        strcpy(expenses[expenseCount].description, description);
+        expenses[expenseCount].amount = amount;
+
         expenseCount++;
     }
 
-    fclose(file);
+    fclose(file); /* closes file */
 
     return expenseCount;
 }
 
+/* saves the added wages to a file called wages.txt */
 void SaveWages(double hourlyWage, double hoursWorked, double totalWages)
 {
     FILE* file = fopen("wages.txt", "w");
@@ -134,6 +242,7 @@ void SaveWages(double hourlyWage, double hoursWorked, double totalWages)
     fclose(file);
 }
 
+/* reads saved wages values from wages.txt, if any, to check whether they are valid or not, storing valid values that agree with the saved total from the calculation */
 bool LoadWages(double* hourlyWage, double* hoursWorked, double* totalWages)
 {
     FILE* file = fopen("wages.txt", "r");
@@ -143,14 +252,46 @@ bool LoadWages(double* hourlyWage, double* hoursWorked, double* totalWages)
         return false;
     }
 
+    double loadedHourlyWage;
+    double loadedHoursWorked;
+    double loadedTotalWages;
+
     int result = fscanf(file, "%lf\n%lf\n%lf",
-        hourlyWage, hoursWorked, totalWages);
+        &loadedHourlyWage, &loadedHoursWorked, &loadedTotalWages);
 
     fclose(file);
 
-    return result == 3;
+    if (result != 3)
+    {
+        return false;
+    }
+
+    if (loadedHourlyWage <= 0 ||
+        loadedHoursWorked <= 0 ||
+        loadedTotalWages <= 0 ||
+        !isfinite(loadedHourlyWage) ||
+        !isfinite(loadedHoursWorked) ||
+        !isfinite(loadedTotalWages))
+    {
+        return false;
+    }
+
+    double calculatedWages = loadedHourlyWage * loadedHoursWorked;
+
+    if (!isfinite(calculatedWages) ||
+        fabs(loadedTotalWages - calculatedWages) > 0.005)
+    {
+        return false;
+    }
+
+    *hourlyWage = loadedHourlyWage;
+    *hoursWorked = loadedHoursWorked;
+    *totalWages = loadedTotalWages;
+
+    return true;
 }
 
+/* Draws navigation buttons and changes their appearance based on selection or mouse hover */
 void DrawNavigationButton(Rectangle button, const char* label,
     bool selected, Vector2 mousePosition)
 {
@@ -178,6 +319,7 @@ void DrawNavigationButton(Rectangle button, const char* label,
 
 int main(void)
 {
+    /* initializes the application window, frame rate, and interface elements */
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1000, 600, "Personal Wage Manager");
 
@@ -217,6 +359,7 @@ int main(void)
     double hourlyWage = 0.0;
     double hoursWorked = 0.0;
 
+    /* loads previously saved wage and expense information when the application starts */
     hasCalculated = LoadWages(&hourlyWage, &hoursWorked, &totalWages);
 
     Expense expenses[50];
@@ -230,6 +373,7 @@ int main(void)
 
     while (running && !WindowShouldClose())
     {
+        /* calculates the interface scaling and offsets based on the current window dimensions */
         float scaleX = (float)GetScreenWidth() / 1000.0f;
         float scaleY = (float)GetScreenHeight() / 600.0f;
         float scale = (scaleX < scaleY) ? scaleX : scaleY;
@@ -242,12 +386,13 @@ int main(void)
             ToggleFullscreen();
         }
 
+        /* converts mouse coordinates to match the scaled application interface */
         Vector2 mousePosition = GetMousePosition();
 
         mousePosition.x = (mousePosition.x - offsetX) / scale;
         mousePosition.y = (mousePosition.y - offsetY) / scale;
 
-        // Handles navigation button clicks
+        /* handles navigation button clicks */
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         {
             if (CheckCollisionPointRec(mousePosition, dashboardButton))
@@ -268,7 +413,7 @@ int main(void)
             }
         }
 
-        // Handles wage calculator input
+        /* handles wage calculator input */
         if (currentScreen == SCREEN_WAGES)
         {
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
@@ -283,6 +428,7 @@ int main(void)
                 }
                 else if (CheckCollisionPointRec(mousePosition, calculateButton))
                 {
+                    /* validates the wage inputs, calculates total wages, and saves the result */
                     if (wageInput[0] != '\0' &&
                         hoursInput[0] != '\0' &&
                         strcmp(wageInput, ".") != 0 &&
@@ -376,7 +522,7 @@ int main(void)
             }
         }
 
-        // Handles expense input selection
+        /* handles expense input selection */
         if (currentScreen == SCREEN_EXPENSES)
         {
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
@@ -396,7 +542,7 @@ int main(void)
             }
         }
 
-        // Handles expense keyboard input
+        /* handles expense keyboard input */
         if (currentScreen == SCREEN_EXPENSES)
         {
             char* currentInput = NULL;
@@ -426,7 +572,7 @@ int main(void)
                 {
                     length = (int)strlen(currentInput);
 
-                    // Accepts printable characters for the description
+                    /* accepts printable characters for the description */
                     if (activeInput == INPUT_EXPENSE_DESCRIPTION)
                     {
                         if (character >= 32 && character <= 126 &&
@@ -437,7 +583,7 @@ int main(void)
                             expenseError = false;
                         }
                     }
-                    // Accepts numbers and one decimal point for the amount
+                    /* accepts numbers and one decimal point for the amount */
                     else if (activeInput == INPUT_EXPENSE_AMOUNT)
                     {
                         int decimalPosition = -1;
@@ -471,7 +617,7 @@ int main(void)
             }
         }
 
-        // Handles Add Expense button click
+        /* handles Add Expense button click */
         if (currentScreen == SCREEN_EXPENSES &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
             CheckCollisionPointRec(mousePosition, addExpenseButton))
@@ -486,6 +632,7 @@ int main(void)
             {
                 double amount = atof(expenseAmount);
 
+                /* validates the expense information, adds the expense to the array, and saves the updated list */
                 if (amount > 0)
                 {
                     if (expenseCount < 50)
@@ -520,11 +667,13 @@ int main(void)
             }
         }
 
-        // Handles Remove Expense button click
+        /* handles Remove Expense button click */
         if (currentScreen == SCREEN_EXPENSES &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
             CheckCollisionPointRec(mousePosition, expenseListArea))
         {
+
+            /* removes the selected expense, shifts the remaining entries, and saves the updated list */
             for (int i = 0; i < expenseCount; i++)
             {
                 Rectangle button = removeExpenseButton;
@@ -548,7 +697,7 @@ int main(void)
             }
         }
 
-        // Calculates total expenses
+        /* calculates total expenses */
         totalExpenses = 0.0;
 
         for (int i = 0; i < expenseCount; i++)
@@ -556,7 +705,7 @@ int main(void)
             totalExpenses += expenses[i].amount;
         }
 
-        // Calculates the maximum expense scrolling distance
+        /* calculates the maximum expense scrolling distance */
         maxExpenseScroll = (expenseCount * 30) - 130;
 
         if (maxExpenseScroll < 0)
@@ -564,14 +713,14 @@ int main(void)
             maxExpenseScroll = 0;
         }
 
-        // Handles expense list scrolling
+        /* handles expense list scrolling */
         if (currentScreen == SCREEN_EXPENSES &&
             CheckCollisionPointRec(mousePosition, expenseListArea))
         {
             expenseScroll -= GetMouseWheelMove() * 30;
         }
 
-        // Keeps scrolling within the allowed range
+        /* keeps scrolling within the allowed range */
         if (expenseScroll < 0)
         {
             expenseScroll = 0;
@@ -594,7 +743,7 @@ int main(void)
 
         BeginMode2D(camera);
 
-        // Draws sidebar
+        /* draws sidebar that will provide the name of the application, and the four navigation buttons */
         DrawRectangle(0, 0, 220, 600,
             (Color) {
             35, 45, 60, 255
@@ -603,7 +752,7 @@ int main(void)
         DrawText("PERSONAL", 20, 35, 20, RAYWHITE);
         DrawText("WAGE MANAGER", 20, 60, 20, RAYWHITE);
 
-        // Draws navigation buttons
+        // draws navigation buttons
         DrawNavigationButton(dashboardButton, "Dashboard",
             currentScreen == SCREEN_DASHBOARD, mousePosition);
 
@@ -616,10 +765,10 @@ int main(void)
         DrawNavigationButton(reportsButton, "Financial Reports",
             currentScreen == SCREEN_REPORTS, mousePosition);
 
-        // Draws main content panel
+        /* draws main content panel */
         DrawRectangle(245, 20, 735, 560, RAYWHITE);
 
-        // Displays the selected screen
+        /* displays the selected screen */
         if (currentScreen == SCREEN_DASHBOARD)
         {
             DrawText("Dashboard", 275, 55, 30, DARKGRAY);
@@ -674,29 +823,29 @@ int main(void)
             DrawText("Hourly Wage:", 275, 130, 20, DARKGRAY);
             DrawText("Hours Worked:", 275, 220, 20, DARKGRAY);
 
-            // Draws input boxes
+            /* draws input boxes */
             DrawRectangleRec(wageInputBox, LIGHTGRAY);
             DrawRectangleRec(hoursInputBox, LIGHTGRAY);
 
-            // Highlights the active input box
+            /* highlights the active input box */
             DrawRectangleLinesEx(wageInputBox, 2,
                 activeInput == INPUT_WAGE ? BLUE : GRAY);
 
             DrawRectangleLinesEx(hoursInputBox, 2,
                 activeInput == INPUT_HOURS ? BLUE : GRAY);
 
-            // Displays entered values
+            /* displays entered values */
             DrawText(wageInput[0] == '\0' ? "Enter hourly wage" : wageInput,
                 290, 175, 18, DARKGRAY);
 
             DrawText(hoursInput[0] == '\0' ? "Enter hours worked" : hoursInput,
                 290, 265, 18, DARKGRAY);
 
-            // Draws calculate button
+            /* draws calculate button */
             DrawRectangleRec(calculateButton, SKYBLUE);
             DrawText("Calculate", 310, 332, 20, DARKGRAY);
 
-            // Displays calculation result or error message
+            /* displays calculation result or error message */
             if (hasCalculated)
             {
                 DrawText(TextFormat("Total Wages: $%.2f", totalWages),
@@ -727,7 +876,7 @@ int main(void)
 
             DrawText("Action", 842, 390, 20, DARKGRAY);
 
-            // Restricts expense drawing to the visible list area
+            /* restricts expense drawing to the visible list area */
             BeginScissorMode(
                 (int)(offsetX + expenseListArea.x * scale),
                 (int)(offsetY + expenseListArea.y * scale),
@@ -761,18 +910,18 @@ int main(void)
             DrawText("Expense Description:", 275, 110, 20, DARKGRAY);
             DrawText("Expense Amount:", 275, 200, 20, DARKGRAY);
 
-            // Draws input boxes
+            /* draws input boxes */
             DrawRectangleRec(expenseDescriptionBox, LIGHTGRAY);
             DrawRectangleRec(expenseAmountBox, LIGHTGRAY);
 
-            // Highlights the active input box
+            /* highlights the active input box */
             DrawRectangleLinesEx(expenseDescriptionBox, 2,
                 activeInput == INPUT_EXPENSE_DESCRIPTION ? BLUE : GRAY);
 
             DrawRectangleLinesEx(expenseAmountBox, 2,
                 activeInput == INPUT_EXPENSE_AMOUNT ? BLUE : GRAY);
 
-            // Displays entered values
+            /* displays entered values */
             DrawText(expenseDescription[0] == '\0' ?
                 "Enter expense description" : expenseDescription,
                 290, 155, 18, DARKGRAY);
@@ -781,18 +930,18 @@ int main(void)
                 "Enter expense amount" : expenseAmount,
                 290, 245, 18, DARKGRAY);
 
-            // Draws Add Expense button
+            /* draws Add Expense button */
             DrawRectangleRec(addExpenseButton, SKYBLUE);
             DrawText("Add Expense", 295, 312, 20, DARKGRAY);
 
-            // Displays expense validation error
+            /* displays expense validation error */
             if (expenseError)
             {
                 DrawText("Invalid expense. Enter a description and an amount greater than zero.",
                     275, 350, 16, RED);
             }
 
-            // Displays expense capacity message
+            /* displays expense capacity message */
             if (expenseLimitReached)
             {
                 DrawText("Expense limit reached. You can add up to 50 expenses.",
@@ -807,7 +956,7 @@ int main(void)
             DrawText("Financial Reports",
                 275, 55, 30, DARKGRAY);
 
-            // Displays financial report information
+            /* displays financial report information */
             if (hasCalculated)
             {
                 double remainingWages = totalWages - totalExpenses;
@@ -821,7 +970,7 @@ int main(void)
                 DrawText(TextFormat("Remaining Wages: $%.2f", remainingWages),
                     275, 245, 22, DARKBLUE);
 
-                // Checks whether expenses are within the available wages
+                /* checks whether expenses are within the available wages */
                 if (remainingWages > 0.005)
                 {
                     DrawText("Status: Within available wages",
@@ -856,7 +1005,7 @@ int main(void)
         EndDrawing();
     }
 
-    CloseWindow();
+    CloseWindow(); /* closes the Raylib window and releases its resources */
 
-    return 0;
+    return 0; /* indicates successful termination */
 }
