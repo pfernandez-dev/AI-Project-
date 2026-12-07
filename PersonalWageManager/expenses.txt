@@ -1,5 +1,0 @@
-Gas	160.00
-Groceries	160.00
-Work Supplies	45.32
-a	34.75
-b	56.78
